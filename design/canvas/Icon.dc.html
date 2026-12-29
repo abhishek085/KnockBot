@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KnockBot icon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#18181b}a:hover{color:#5b5b63}
+</style>
+</helmet>
+<div style="width: 1360px; height: 860px; box-sizing: border-box; background: #ffffff; color: #18181b; font-family: Inter, sans-serif; display: flex">
+  <div style="width: 700px; background: #f6f6f7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px">
+    <dc-import name="Mark" color="{{ color }}" size="460" hint-size="460px,460px"></dc-import>
+    <div role="group" aria-label="Icon color" style="display: flex; gap: 12px"><sc-for list="{{ swatches }}" as="k" hint-placeholder-count="8"><button aria-label="{{ k.label }}" aria-pressed="{{ k.on }}" onClick="{{ k.pick }}" style="width: 48px; height: 48px; border-radius: 50%; background: {{ k.hex }}; border: 4px solid {{ k.ring }}; cursor: pointer"></button></sc-for></div>
+  </div>
+  <div style="flex: 1; box-sizing: border-box; padding: 64px 56px; display: flex; flex-direction: column; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 18px"><dc-import name="Mark" color="{{ color }}" size="88" hint-size="88px,88px"></dc-import><h1 style="margin: 0; font: 700 64px 'Bricolage Grotesque', sans-serif; letter-spacing: -0.02em">KnockBot</h1></div>
+    <div style="display: flex; align-items: flex-end; gap: 24px"><dc-import name="Mark" color="{{ color }}" size="128" hint-size="128px,128px"></dc-import><dc-import name="Mark" color="{{ color }}" size="64" hint-size="64px,64px"></dc-import><dc-import name="Mark" color="{{ color }}" size="32" hint-size="32px,32px"></dc-import><dc-import name="Mark" color="{{ color }}" size="20" hint-size="20px,20px"></dc-import></div>
+    <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px"><dc-import name="Mark" color="#a3a6ff" size="56" hint-size="56px,56px"></dc-import><dc-import name="Mark" color="#c9c9cf" size="56" hint-size="56px,56px"></dc-import><dc-import name="Mark" color="#2bb3ad" size="56" hint-size="56px,56px"></dc-import><dc-import name="Mark" color="#ff8a4c" size="56" hint-size="56px,56px"></dc-import><dc-import name="Mark" color="#f06aa8" size="56" hint-size="56px,56px"></dc-import><dc-import name="Mark" color="#4aa3ff" size="56" hint-size="56px,56px"></dc-import><dc-import name="Mark" color="#ffd047" size="56" hint-size="56px,56px"></dc-import><dc-import name="Mark" color="#7ccf6b" size="56" hint-size="56px,56px"></dc-import></div>
+    <div>
+      <h2 style="margin: 0 0 14px; font: 700 22px 'Bricolage Grotesque', sans-serif">The eyes tell you what a bot is doing</h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; text-align: center; font-size: 15px; font-weight: 500">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><dc-import name="Bot" color="#6a5cff" shape="arch" mood="idle" size="84" hint-size="84px,84px"></dc-import>Ready</div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><dc-import name="Bot" color="#0f9f9a" shape="square" mood="work" size="84" hint-size="84px,84px"></dc-import>Working</div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><dc-import name="Bot" color="#ee6c35" shape="gable" mood="knock" size="84" hint-size="84px,84px"></dc-import>Knocking</div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><dc-import name="Bot" color="#d9468f" shape="twin" mood="sleep" size="84" hint-size="84px,84px"></dc-import>Off</div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { color: '#a3a6ff' }; }
+renderVals() {
+const c = this.state.color;
+const all = [["#a3a6ff", "Nokast light"], ["#c9c9cf", "Gray"], ["#2bb3ad", "Teal"], ["#ff8a4c", "Orange"], ["#f06aa8", "Pink"], ["#4aa3ff", "Blue"], ["#ffd047", "Yellow"], ["#7ccf6b", "Green"]];
+return { color: c, swatches: all.map((x) => ({ hex: x[0], label: x[1], on: x[0] === c, ring: x[0] === c ? '#18181b' : '#ffffff', pick: () => this.setState({ color: x[0] }) })) };
+}
+}
+</script>
+</body>
+</html>

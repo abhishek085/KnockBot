@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Navigation rail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Main" style="display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 8px; padding: 14px 8px; background: #18181b; font-family: Inter, sans-serif; font-size: 12px; font-weight: 500">
+  <dc-import name="Mark" size="44" hint-size="44px,44px"></dc-import>
+  <a href="Main.dc.html" style="width: 72px; height: 60px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #ffffff; text-decoration: none; background: {{ chatBg }}">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4z"></path></svg>Chat</a>
+  <a href="Bots.dc.html" style="width: 72px; height: 60px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #ffffff; text-decoration: none; background: {{ botsBg }}">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V11a7 7 0 0 1 14 0v10z"></path><path d="M9.5 11v.5M14.5 11v.5"></path></svg>Bots</a>
+  <a href="Workflow.dc.html" style="width: 72px; height: 60px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #ffffff; text-decoration: none; background: {{ flowBg }}">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="5" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect><rect x="14" y="16" width="7" height="5" rx="1.5"></rect><path d="M12 8v4M6.5 16v-4h11v4"></path></svg>Workflows</a>
+  <a href="System.dc.html" style="width: 72px; height: 60px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #ffffff; text-decoration: none; background: {{ safeBg }}">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.500 7.500-8 9-4.500-1.500-8-4-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>Rules</a>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;active&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;default&quot;:&quot;safe&quot;,&quot;options&quot;:[&quot;chat&quot;,&quot;bots&quot;,&quot;flow&quot;,&quot;safe&quot;]},&quot;$preview&quot;:{&quot;width&quot;:88,&quot;height&quot;:360}}">
+class Component extends DCLogic {
+renderVals() {
+const a = this.props.active ?? 'chat';
+const bg = (k) => (a === k ? '#3f3f46' : 'transparent');
+return { chatBg: bg('chat'), botsBg: bg('bots'), flowBg: bg('flow'), safeBg: bg('safe') };
+}
+}
+</script>
+</body>
+</html>

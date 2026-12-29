@@ -1,0 +1,27 @@
+services:
+  engine:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"   # only this computer can open it; keep it that way
+    volumes:
+      - data:/data
+      - ./bots:/app/bots:ro
+      - ./shared:/shared        # the only folder of yours that bots can see
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets the engine reach a model on this computer
+    depends_on: [browser]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  browser:
+    image: mcr.microsoft.com/playwright/mcp:v0.0.88
+    init: true
+    entrypoint: ["node", "/app/cli.js"]
+    command: ["--headless", "--browser", "chromium", "--no-sandbox", "--isolated",
+              "--port", "8931", "--host", "0.0.0.0", "--allowed-hosts", "browser:8931"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  data:
