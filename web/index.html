@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KnockBot</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<nav class="rail" aria-label="Main">
+  <img src="icon.svg" alt="KnockBot" width="44" height="44">
+  <button data-page="chat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Chat</button>
+  <button data-page="rules"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 7.500-8 9-4.500-1.500-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Rules</button>
+  <button data-page="brain"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.500"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/></svg>Brain</button>
+</nav>
+<div id="chat" class="page chat" hidden>
+  <section class="side" aria-label="Bots">
+    <h2>KnockBot</h2>
+    <div id="bots"></div>
+    <button id="alerts" class="quiet"></button>
+  </section>
+  <main class="talk">
+    <header><h1 id="who"></h1><div class="row"><button id="stop" class="plain" hidden>Stop</button><button id="clear" class="quiet">New chat</button></div></header>
+    <div id="thread" aria-live="polite"></div>
+    <form id="say"><input id="text" aria-label="Message" autocomplete="off"><button class="main">Send</button></form>
+  </main>
+  <aside class="watch" aria-label="The bot's browser">
+    <b id="watching"></b>
+    <div class="window"><div id="address"></div><img id="picture" alt="What the bot's browser shows" hidden><p id="nopage">Pages your bot opens show up here.</p></div>
+    <div class="card"><b>Works in a container</b><p>Your bot can't see your computer, only the <code>shared</code> folder.</p></div>
+  </aside>
+</div>
+<main id="rules" class="page narrow" hidden>
+  <h1>House rules</h1>
+  <p class="soft">When may a bot go ahead, and when must it knock? No bot can change these.</p>
+  <div id="rulelist" class="card white"></div>
+  <div id="grants"></div>
+</main>
+<main id="brain" class="page narrow" hidden>
+  <h1>Brain</h1>
+  <p class="soft">The model your bots think with. With a local model, what they read stays on your computer.</p>
+  <form id="brainform" class="card white">
+    <div class="choices" id="presets" role="group" aria-label="Provider"></div>
+    <label>Model<input id="model" autocomplete="off" spellcheck="false"></label>
+    <label id="urlrow">Address<input id="url" autocomplete="off" spellcheck="false"></label>
+    <label id="keyrow">API key<input id="key" type="password" autocomplete="off"></label>
+    <div class="row"><button class="main">Test and save</button><span id="brainsays" role="status"></span></div>
+  </form>
+</main>
+</body>
+</html>
