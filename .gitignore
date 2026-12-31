@@ -1,8 +1,48 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*
+storage-state*.json
+
+# What KnockBot writes when it runs outside Docker: chats, keys, your files, bots
+/data/
+/home/
+/shared/*
+!/shared/.gitkeep
+/backup-*/
+*.db
+*.db-*
+*.sqlite*
+*.log
+
+# Models
+*.gguf
+*.safetensors
+
+# Python and tools
 __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+build/
+
+# Archives, systems and editors
+*.zip
 .DS_Store
-/data/
-/shared/*
-!/shared/.gitkeep
+Thumbs.db
+.idea/
+.vscode/
+.claude/
+
+# Design work and extra docs stay local; the repo carries only the system architecture page
+/design/
+/docs/*
+!/docs/system-architecture.html

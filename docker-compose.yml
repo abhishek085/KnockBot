@@ -3,13 +3,16 @@ services:
     build: .
     ports:
       - "127.0.0.1:8000:8000"   # only this computer can open it; keep it that way
+    environment:
+      KNOCKBOT_LOG_LEVEL: ${KNOCKBOT_LOG_LEVEL:-INFO}
     volumes:
       - data:/data
-      - ./bots:/app/bots:ro
-      - ./shared:/shared        # the only folder of yours that bots can see
+      - home:/home/knockbot     # your bots, their skills and memory, and workflows
+      - files:/shared           # the files you share with bots. No folder of your computer is mounted
     extra_hosts:
       - "host.docker.internal:host-gateway"   # lets the engine reach a model on this computer
-    depends_on: [browser]
+    networks: [outside, inside, lookup]
+    depends_on: [browser, search]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
@@ -19,9 +22,27 @@ services:
     init: true
     entrypoint: ["node", "/app/cli.js"]
     command: ["--headless", "--browser", "chromium", "--no-sandbox", "--isolated",
+              "--proxy-server", "http://engine:3128", "--proxy-bypass", "<-loopback>", "--block-service-workers",
               "--port", "8931", "--host", "0.0.0.0", "--allowed-hosts", "browser:8931"]
+    networks: [inside]          # no internet of its own: only the engine's door, which checks your site list
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
+  search:                       # web search for bots, without an account or a key
+    build: ./search
+    networks: [lookup]          # only the engine can ask it; the browser can't reach it
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+networks:
+  outside:
+  lookup:
+  inside:
+    internal: true
+
 volumes:
   data:
+  home:
+  files:

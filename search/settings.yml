@@ -1,0 +1,16 @@
+# The search service. Only the engine can reach it, and it only answers with JSON.
+use_default_settings:
+  engines:
+    keep_only: [duckduckgo, startpage, mojeek, google cse, yahoo, wikipedia]
+general:
+  instance_name: KnockBot search
+search:
+  safe_search: 1
+  formats: [json]
+server:
+  secret_key: only-reachable-inside-docker
+  limiter: false
+  public_instance: false
+  image_proxy: false
+outgoing:
+  request_timeout: 6.0

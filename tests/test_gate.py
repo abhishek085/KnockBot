@@ -40,6 +40,21 @@ def test_these_clicks_knock(ref):
     assert judge("browser_click", target=ref) == "knock"
 
 
+def test_a_sites_own_search_is_reading():
+    page = '- searchbox "Find" [ref=e1]\n- textbox "Search products" [ref=e2]\n- button "Search" [ref=e3]\n- textbox "Search and send" [ref=e4]\n- textbox "Research notes" [ref=e5]\n- button "Search and buy" [ref=e6]'
+
+    def level(tool, rules=None, **args):
+        return gate.decide(gate.classify(tool, args, URL, page), rules or {})
+
+    for ref in ("e1", "e2"):
+        assert level("browser_type", target=ref, text="desk fan", submit=True) == "allow"
+        assert level("browser_type", {"read": "knock"}, target=ref, text="desk fan", submit=True) == "knock"
+    assert level("browser_click", target="e3") == "allow"
+    for ref in ("e4", "e5"):  # a box that only sounds like a search
+        assert level("browser_type", target=ref, text="hi", submit=True) == "knock"
+    assert level("browser_click", target="e6") == "knock"
+
+
 def test_the_bots_own_description_is_ignored():
     a = gate.classify("browser_click", {"target": "e7", "element": "harmless link"}, URL, PAGE)
     assert "Place order" in a.title and a.category == "risky"
