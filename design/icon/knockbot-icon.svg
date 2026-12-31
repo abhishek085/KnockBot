@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="1024" height="1024"><title>KnockBot</title>
-  <rect width="64" height="64" rx="14.5" fill="#a3a6ff"></rect>
-  <circle cx="20.5" cy="42" r="10.5" fill="#ffffff"></circle><circle cx="43.5" cy="42" r="10.5" fill="#ffffff"></circle>
-  <circle cx="22.5" cy="42.5" r="6" fill="#18181b"></circle><circle cx="45.5" cy="42.5" r="6" fill="#18181b"></circle>
-  <circle cx="24.6" cy="40" r="2" fill="#ffffff"></circle><circle cx="47.6" cy="40" r="2" fill="#ffffff"></circle>
-  <g transform="translate(-2.9 22.3) scale(1.09)"><path d="M19.5 8.500 C25 2 27 -6 30 -13.500 Q36 -18 43 -12 Q37.500 -12.500 38.500 -8 C39.500 -2 41.500 4 44.500 8.500 Z" fill="#18181b"></path><ellipse cx="32" cy="8.500" rx="20" ry="3.600" fill="#18181b"></ellipse><path d="M22.600 4.200 Q32 7 42.200 4.200 L43.600 7.400 Q32 10.600 20.500 7.400 Z" fill="#ffc42e"></path><path d="M33.500 -9 L34.900 -5.900 L38.200 -5.500 L35.800 -3.200 L36.400 0.100 L33.500 -1.500 L30.600 0.100 L31.200 -3.200 L28.800 -5.500 L32.100 -5.900 Z" fill="#ffc42e"></path></g>
-</svg>

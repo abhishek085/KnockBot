@@ -2,52 +2,146 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#18181b">
 <title>KnockBot</title>
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" type="module"></script>
 </head>
-<body>
+<body data-page="jobs">
 <nav class="rail" aria-label="Main">
-  <img src="icon.svg" alt="KnockBot" width="44" height="44">
-  <button data-page="chat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Chat</button>
-  <button data-page="rules"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 7.500-8 9-4.500-1.500-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Rules</button>
-  <button data-page="brain"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.500"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/></svg>Brain</button>
+  <img src="icon.svg" alt="" width="40" height="40">
+  <a href="#new" data-page="jobs"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Jobs<b id="count" hidden></b></a>
+  <a href="#dashboard" data-page="dashboard"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg>Dashboard</a>
+  <a href="#files" data-page="files"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6.500h6l2 2.500h10v10H3z"/></svg>Files</a>
+  <a href="#bots" data-page="bots"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9zM9.500 11.500v1M14.500 11.500v1"/></svg>Bots</a>
+  <a href="#workflows" data-page="workflows"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8v5H8zM8 16h8v5H8zM12 8v8"/></svg>Workflows</a>
+  <a href="#improve" data-page="improve"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 17l5.500-5.500 4 4L20 8M14.500 8H20v5.500"/></svg>Improve<b id="ideacount" hidden></b></a>
+  <a href="#rules" data-page="rules"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 7.500-8 9-4.500-1.500-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Rules</a>
+  <a href="#brain" data-page="brain"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.500"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/></svg>Brain</a>
+  <a href="#advanced" data-page="advanced" class="low"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Advanced</a>
+  <button id="alerts" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15z"/><path d="M10 21h4"/><path class="off" d="M4 4l16 16"/></svg><span></span></button>
 </nav>
-<div id="chat" class="page chat" hidden>
-  <section class="side" aria-label="Bots">
-    <h2>KnockBot</h2>
-    <div id="bots"></div>
-    <button id="alerts" class="quiet"></button>
-  </section>
-  <main class="talk">
-    <header><h1 id="who"></h1><div class="row"><button id="stop" class="plain" hidden>Stop</button><button id="clear" class="quiet">New chat</button></div></header>
-    <div id="thread" aria-live="polite"></div>
-    <form id="say"><input id="text" aria-label="Message" autocomplete="off"><button class="main">Send</button></form>
-  </main>
-  <aside class="watch" aria-label="The bot's browser">
-    <b id="watching"></b>
-    <div class="window"><div id="address"></div><img id="picture" alt="What the bot's browser shows" hidden><p id="nopage">Pages your bot opens show up here.</p></div>
-    <div class="card"><b>Works in a container</b><p>Your bot can't see your computer, only the <code>shared</code> folder.</p></div>
-  </aside>
-</div>
-<main id="rules" class="page narrow" hidden>
+
+<section class="list" aria-label="Jobs">
+  <header><h2>Jobs</h2><a class="btn main" href="#new" title="New job (N)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New job</a></header>
+  <label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.500-4.500"/></svg><input id="search" type="search" placeholder="Find a job" aria-label="Find a job" autocomplete="off" spellcheck="false"><kbd>⌘K</kbd></label>
+  <div id="joblist"></div>
+</section>
+
+<main id="start" class="start" hidden>
+  <div id="greeter"></div>
+  <h1 id="hello"></h1>
+  <div id="pickbot" class="chips" role="group" aria-label="Which bot?"></div>
+  <form class="composer" id="startform"><textarea id="starttext" rows="2" aria-label="The job" placeholder="Describe the job"></textarea><button class="btn main">Start</button></form>
+  <div id="ideas" class="chips"></div>
+</main>
+
+<main id="job" class="job" hidden>
+  <header>
+    <a class="btn ghost back" href="#list" aria-label="Back to jobs"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <input id="title" aria-label="Job name" autocomplete="off" spellcheck="false" maxlength="80">
+    <button id="toflow" class="btn ghost" type="button" hidden>Make it a workflow</button>
+    <button id="panel" class="btn ghost" type="button" aria-label="Show the browser" title="Show the browser"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M14.500 5v14"/></svg></button>
+    <button id="delete" class="btn ghost" type="button" aria-label="Delete this job" title="Delete this job"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7M7 7l1 12.500h8L17 7"/></svg></button>
+  </header>
+  <div id="thread" tabindex="0" aria-label="Chat"><div id="messages" role="log"></div></div>
+  <div id="dock"></div>
+</main>
+
+<aside class="watch" id="watch" aria-label="The bot's browser" hidden>
+  <div class="window"><div class="bar"><span id="address"></span></div><button id="zoom" type="button" aria-label="Make the picture bigger"><img id="picture" alt="What the bot's browser shows"></button></div>
+  <div id="stopped"></div>
+  <p class="soft foot">The browser runs in a container. It can only reach sites you allowed.</p>
+</aside>
+
+<main id="dashboard" class="page dash" hidden>
+  <header><h1>Dashboard</h1><button id="stopall" class="btn" type="button">Stop everything</button></header>
+  <div id="stats" class="card stats"></div>
+  <div class="pair">
+    <section><h2>Right now</h2><div id="live" class="card"></div></section>
+    <section><h2>Jobs started, last 14 days</h2><div id="dashchart" class="card pad"></div></section>
+  </div>
+  <section><h2>Files in your shared folder</h2><div id="dashfiles" class="card pad"></div></section>
+  <div class="pair even"><section><h2>Your bots</h2><div id="dashbots" class="card scroll"></div></section>
+  <section><h2>Activity</h2><div id="dashactivity" class="card activity"></div></section></div>
+  <div class="trio">
+    <section><h2>Model, today</h2><dl id="dashmodel" class="card facts"></dl></section>
+    <section><h2>Knocks so far</h2><dl id="dashknocks" class="card facts"></dl></section>
+    <section><h2>KnockBot itself</h2><dl id="dashsystem" class="card facts"></dl></section>
+  </div>
+</main>
+
+<main id="files" class="split" hidden>
+  <section class="side" aria-label="Folders"><header><h2>Files</h2><button id="addfiles" class="btn" type="button">Add files</button></header>
+    <label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM20 20l-4.500-4.500"/></svg><input id="findfile" type="search" placeholder="Find a file" aria-label="Find a file" autocomplete="off" spellcheck="false"></label>
+    <div id="tree"></div><input id="chosen" type="file" multiple hidden></section>
+  <div id="filepane" class="pane"></div>
+</main>
+
+<main id="bots" class="split" hidden>
+  <section class="side" aria-label="Bots"><header><h2>Bots</h2><a class="btn main" href="#bots/new">New bot</a></header><div id="botlist" class="items"></div>
+    <div class="under"><button id="bringbot" class="btn quiet" type="button">Bring in a shared bot</button><input id="botzip" type="file" accept=".zip" hidden></div></section>
+  <div id="botpane" class="pane"></div>
+</main>
+
+<main id="workflows" class="split" hidden>
+  <section class="side" aria-label="Workflows"><header><h2>Workflows</h2><a class="btn main" href="#workflows/new">New</a></header><div id="flowlist" class="items"></div></section>
+  <div id="flowpane" class="pane"></div>
+</main>
+
+<main id="improve" class="page" hidden>
+  <header class="top"><h1>Improve</h1><button id="improvego" class="btn main" type="button">Find improvements</button></header>
+  <p id="improvesays" class="soft" role="status"></p>
+  <div id="improvebody"></div>
+</main>
+
+<main id="advanced" class="split" hidden>
+  <section class="side" aria-label="Advanced settings"><header><h2>Advanced</h2></header><div id="advlist" class="items"></div></section>
+  <div id="advpane" class="pane"></div>
+</main>
+
+<main id="rules" class="page" hidden>
   <h1>House rules</h1>
   <p class="soft">When may a bot go ahead, and when must it knock? No bot can change these.</p>
-  <div id="rulelist" class="card white"></div>
+  <div id="rulelist" class="card"></div>
+  <h2>My details</h2>
+  <p class="soft">Write down what's private, such as your full name and home address. Bots then knock before they give it to a website, however it's written. The list stays on this computer and bots don't see it.</p>
+  <div class="card"><form id="addmine" class="adder"><input id="minelabel" aria-label="What it is" placeholder="Home address" autocomplete="off" maxlength="40"><input id="minevalue" aria-label="The detail" placeholder="12 Main Street, Springfield" autocomplete="off" spellcheck="false" maxlength="200"><button class="btn">Add</button></form><p id="minesays" class="says" role="status"></p><div id="minelist" class="lines"></div></div>
+  <p class="soft small">Emails, phone and card numbers and bank accounts are spotted without being listed. A name, address or password that isn't here is only spotted when the form's field says what it is.</p>
+  <div id="given"></div>
+  <h2>Sites your bots can open</h2>
+  <p class="soft">A site covers its subdomains too. Everything else on the internet is shut off, and so is your home network.</p>
+  <div class="card"><form id="addsite" class="adder"><input id="newsite" aria-label="Site to allow" placeholder="example.com" autocomplete="off" spellcheck="false"><button class="btn">Allow site</button></form><p id="sitesays" class="says" role="status"></p><div id="sitelist" class="lines"></div></div>
   <div id="grants"></div>
 </main>
-<main id="brain" class="page narrow" hidden>
+
+<main id="brain" class="page" hidden>
   <h1>Brain</h1>
-  <p class="soft">The model your bots think with. With a local model, what they read stays on your computer.</p>
-  <form id="brainform" class="card white">
-    <div class="choices" id="presets" role="group" aria-label="Provider"></div>
-    <label>Model<input id="model" autocomplete="off" spellcheck="false"></label>
+  <p class="soft">The model your bots think with. With a model on your own network, what they read stays with you.</p>
+  <div id="brainwhich" class="chips" role="group" aria-label="Which brain"></div>
+  <form id="brainform" class="card">
+    <label id="namerow">Name<input id="brainname" placeholder="Small and fast" maxlength="40" autocomplete="off"></label>
+    <div class="segments" id="presets" role="group" aria-label="Provider"></div>
     <label id="urlrow">Address<input id="url" autocomplete="off" spellcheck="false"></label>
     <label id="keyrow">API key<input id="key" type="password" autocomplete="off"></label>
-    <div class="row"><button class="main">Test and save</button><span id="brainsays" role="status"></span></div>
+    <label>Model<input id="model" list="models" autocomplete="off" spellcheck="false"><datalist id="models"></datalist></label>
+    <div id="found" class="chips"></div>
+    <details><summary>Prices, for a paid model</summary><div class="twin"><label>Dollars per million tokens read<input id="price_in" inputmode="decimal" autocomplete="off" placeholder="0"></label><label>Dollars per million written<input id="price_out" inputmode="decimal" autocomplete="off" placeholder="0"></label></div></details>
+    <div class="row"><button class="btn main">Test and save</button><button id="brainremove" class="btn quiet" type="button" hidden>Remove</button><span id="brainsays" role="status"></span></div>
   </form>
+  <h2>Daily limit</h2>
+  <p class="soft">When today's cost reaches this, bots pause before their next step. Set a limit with your provider too: that one is certain.</p>
+  <div class="card"><form id="capform" class="adder"><input id="cap" inputmode="decimal" aria-label="Dollars a day" placeholder="Dollars a day. Empty means no limit" autocomplete="off"><button class="btn">Save</button></form></div>
+  <p id="spent" class="soft small"></p>
 </main>
+
+<dialog id="big" aria-label="The page"><img alt="The page, larger"></dialog>
+<dialog id="sure"><form method="dialog"><h2>Delete this job?</h2><p class="soft">Its chat and pictures go too. Files in your shared folder stay.</p><div class="row"><button class="btn" value="no">Keep it</button><button class="btn danger" value="yes">Delete job</button></div></form></dialog>
+<div id="tip" hidden></div>
+<div id="toast" role="status" hidden></div>
 </body>
 </html>

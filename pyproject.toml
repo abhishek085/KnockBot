@@ -1,0 +1,10 @@
+# Settings for the tools only. KnockBot isn't a package: it runs from its Dockerfile.
+[tool.ruff]
+line-length = 240
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E9", "F"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
