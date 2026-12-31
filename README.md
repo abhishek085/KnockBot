@@ -211,6 +211,7 @@ KnockBot is young, so expect rough edges. Next on the list:
 - [ ] Downloading files from websites into Files
 - [ ] Extra tools through MCP, such as a calendar or notes
 - [ ] Trying your own edit of a skill side by side before you save it
+- [ ] A "worth keeping?" check after longer jobs, so bots save or improve a skill without being told
 - [ ] Signing in to websites
 - [ ] A Mac app of its own
 
