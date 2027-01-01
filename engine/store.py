@@ -26,7 +26,9 @@ CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, job TEXT, bot TEXT, at R
 CREATE TABLE IF NOT EXISTS usage(id INTEGER PRIMARY KEY, at REAL, job TEXT, model TEXT, ms INTEGER, tokens_in INTEGER, tokens_out INTEGER, ok INTEGER, cost REAL);
 CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY, path TEXT, at REAL, by TEXT, data BLOB);
 CREATE TABLE IF NOT EXISTS access(path TEXT PRIMARY KEY, level TEXT);
-CREATE TABLE IF NOT EXISTS recalled(bot TEXT, text TEXT, used INTEGER, at REAL, PRIMARY KEY(bot, text));
+CREATE TABLE IF NOT EXISTS facts(id TEXT PRIMARY KEY, text TEXT, kind TEXT, sure INTEGER, who TEXT, start TEXT, link TEXT, target TEXT, by TEXT, job TEXT, at REAL, used INTEGER, last REAL, data TEXT);
+CREATE TABLE IF NOT EXISTS things(id TEXT PRIMARY KEY, name TEXT, type TEXT, also TEXT);
+CREATE TABLE IF NOT EXISTS links(id TEXT PRIMARY KEY, url TEXT UNIQUE, at REAL, later INTEGER, shares TEXT);
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, at REAL, job TEXT, bot TEXT, title TEXT, how TEXT);
 CREATE TABLE IF NOT EXISTS checks(id TEXT PRIMARY KEY, job TEXT, bot TEXT, title TEXT, want TEXT, data TEXT, at REAL, by TEXT);
 CREATE TABLE IF NOT EXISTS ideas(id TEXT PRIMARY KEY, job TEXT, bot TEXT, at REAL, status TEXT, data TEXT, "check" TEXT);
@@ -330,13 +332,6 @@ class Store:
 
     def close_idea(self, iid, status):
         self._q("UPDATE ideas SET status=? WHERE id=? AND status='open'", status, iid)
-
-    # when a soft memory last helped
-    def recalled(self):
-        return {(r["bot"], r["text"]): (r["used"], r["at"]) for r in self._q("SELECT * FROM recalled")}
-
-    def recall(self, bot, text, count=1):
-        self._q("INSERT INTO recalled VALUES(?,?,?,?) ON CONFLICT(bot, text) DO UPDATE SET used=used+excluded.used, at=excluded.at", bot, text, count, time.time())
 
     def usage(self, since):
         return [dict(r) for r in self._q("SELECT * FROM usage WHERE at>=? ORDER BY at", since)]

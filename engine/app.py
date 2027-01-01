@@ -13,14 +13,17 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import details, gate
-from . import app_bots, app_files, app_improve
+from . import app_bots, app_files, app_improve, app_memory
 from .agent import Runner, pending
 from .brain import PRESETS, BrainError, list_models, think
 from .browser import Browser
 from .dashboard import summary
 from .home import Home
 from .improve import Improver
+from .learn import Learner
 from .logs import setup_logging
+from .meaning import Meaning
+from .memory import Memory
 from .search import Search
 from .sites import Door, Sites, clean_site
 from .store import Store, short_title
@@ -52,8 +55,11 @@ def create_app(data=None, home=None, shared=None, browser_url=None, door_port=No
     browser_url = browser_url or os.environ.get("KNOCKBOT_BROWSER", "http://browser:8931/mcp")
     home = Home(home or os.environ.get("KNOCKBOT_HOME", HERE / "home"), store, HERE / "bots")
     folder = Folder(shared or os.environ.get("KNOCKBOT_SHARED", HERE / "shared"), store)
-    runner = Runner(store, lambda: Browser(browser_url), folder, home, frames, changed, door, Search(os.environ.get("KNOCKBOT_SEARCH", "http://search:8080")))
+    memory = Memory(store, home.root, Meaning(HERE / "words"))
+    runner = Runner(store, lambda: Browser(browser_url), folder, home, frames, changed, door, memory, Search(os.environ.get("KNOCKBOT_SEARCH", "http://search:8080")))
     improver = Improver(store, home, runner, changed)
+    learner = Learner(store, memory, runner, folder, changed)
+    runner.after = learner.soon
     workflows = Workflows(home.root / "workflows", store, runner)
     started = time.time()
     naming = set()  # keeps the background naming tasks alive
@@ -72,11 +78,13 @@ def create_app(data=None, home=None, shared=None, browser_url=None, door_port=No
         yield
         clock.cancel()
         await improver.stop()
+        await learner.stop()
         await runner.close()
         await door.close()
 
     app = FastAPI(lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.runner, app.state.door, app.state.workflows, app.state.improver = store, runner, door, workflows, improver
+    app.state.memory, app.state.learner = memory, learner
 
     @app.middleware("http")
     async def only_you(request: Request, call_next):
@@ -112,6 +120,7 @@ def create_app(data=None, home=None, shared=None, browser_url=None, door_port=No
     app_files.add_routes(app, store, folder, home, runner.harness, changed)
     app_bots.add_routes(app, store, runner, home, workflows, improver, changed)
     app_improve.add_routes(app, store, runner, home, improver, changed)
+    app_memory.add_routes(app, store, runner, folder, memory, learner, changed)
 
     def on(bot):
         if not runner.bots().get(bot, {}).get("on"):
@@ -148,7 +157,7 @@ def create_app(data=None, home=None, shared=None, browser_url=None, door_port=No
                  "news": j["updated"] > j["seen"]} for j in store.jobs() if not j["parent"]]
         return {"bots": [{k: b[k] for k in ("id", "name", "role", "color", "shape", "on", "brain")} for b in runner.bots().values()],
                 "paused": bool(store.get("paused")), "cap": store.get("cap"), "tz": store.get("tz"), "spent": store.spent(midnight(store.get("tz"))),
-                "jobs": jobs, "brain": brain_view(), "grants": store.grants(), "ideas": store.open_ideas(),
+                "jobs": jobs, "brain": brain_view(), "grants": store.grants(), "ideas": store.open_ideas(), "guesses": sum(not f["sure"] for f in memory.all()) + bool(store.get("about_draft")),
                 "knocks": [{k: v for k, v in n.items() if k != "seen"} | {"root": store.root(n["job"]), "bot": (store.job(n["job"]) or {}).get("bot"), "picture": (frames / f"{n['id']}.jpg").exists()}
                            for n in store.knocks(status="open")],
                 "rules": [{"key": k, "title": v[1], "about": v[2], "level": rules[k], "no_allow": k in gate.NO_ALLOW}
@@ -173,6 +182,7 @@ def create_app(data=None, home=None, shared=None, browser_url=None, door_port=No
         on(bot)
         job = store.new_job(bot, short_title(text))
         store.add(job, role="user", text=text)
+        memory.keep_links(text, job)
         log.info("job started job=%s bot=%s", job, bot)
         runner.go(job)
         task = asyncio.create_task(runner.name(job, text))
@@ -183,12 +193,12 @@ def create_app(data=None, home=None, shared=None, browser_url=None, door_port=No
     @app.get("/api/jobs/{job}")
     async def one_job(job: str):
         info = need(job)
-        knocks, marked = {k["call"]: k for k in store.knocks(job)}, store.marked(job)
+        knocks, marked, known = {k["call"]: k for k in store.knocks(job)}, store.marked(job), {f["id"]: f for f in memory.all()}
         messages = []
         for m in store.messages(job):
             if m["role"] == "tool":
                 continue
-            item = {"id": m["id"], "role": m["role"], "at": m["at"], "text": m["text"], "retry": m.get("retry", False), "steps": [], "wrong": marked.get(m["id"])}
+            item = {"id": m["id"], "role": m["role"], "at": m["at"], "text": m["text"], "retry": m.get("retry", False), "minded": [known[f]["text"] for f in m.get("minded", []) if f in known], "steps": [], "wrong": marked.get(m["id"])}
             for c in m.get("calls", []):
                 k = knocks.get(c["id"])
                 child = store.job(store.child_for(c["id"])) if c["name"] == "hand_off" else None
@@ -199,6 +209,7 @@ def create_app(data=None, home=None, shared=None, browser_url=None, door_port=No
         of = next((j for j in reversed(store.family(job)) if j in runner.browsers and (j == job or runner.mood(j) != "idle")), job)
         b = runner.browsers.get(of)  # its own browser, or the one of the bot that's busy for it
         return {"id": job, "bot": info["bot"], "title": info["title"], "parent": info["parent"], "workflow": (info["plan"] or {}).get("id"), "browser_of": of, "mood": runner.mood(job), "messages": messages,
+                "learned": [{k: f[k] for k in ("id", "text", "kind", "sure")} | {"changed": bool(f["before"])} for f in known.values() if f["job"] == job],
                 "files": [p for p, f in store.makers().items() if f["job"] in store.family(job) and folder.exists(p)],
                 "sites": sorted(s for s, j in door.sites.once if j == store.root(job)),
                 "browser": {"url": b.url, "title": b.title, "picture": b.frame is not None, "stopped": list(b.stopped)} if b else None}
@@ -234,6 +245,7 @@ def create_app(data=None, home=None, shared=None, browser_url=None, door_port=No
         for call in left:  # it was paused halfway
             store.add(job, role="tool", call=call["id"], text="This was left unfinished. The user said something new instead.")
         store.add(job, role="user", text=text)
+        memory.keep_links(text, job)
         runner.go(job)
         return {"ok": True}
 
@@ -413,6 +425,8 @@ def create_app(data=None, home=None, shared=None, browser_url=None, door_port=No
     async def change_settings(body: dict):
         if "tz" in body:
             store.set("tz", zone(str(body["tz"])).key)
+        if "learn" in body:
+            store.set("learn", body["learn"] is True)
         if "cap" in body:
             try:
                 store.set("cap", max(0.0, min(float(body["cap"] or 0), 100_000)) or None)

@@ -54,7 +54,8 @@ TOOLS = [
     _tool("make_pdf", ["path", "markdown"], path=S, markdown=S),
     _tool("move_file", ["path", "to"], path=S, to=S),
     _tool("delete_file", ["path"], path=S),
-    _tool("remember", ["fact"], fact=S),
+    _tool("remember", ["fact"], fact=S, always={"type": "boolean", "description": "true if they said always, never or from now on, or if forgetting it could harm them, such as an allergy"}),
+    _tool("find_links", about={"type": "string", "description": "What the link was about. Leave empty for the latest ones"}),
     _tool("open_skill", ["name"], name=S),
     _tool("suggest_change", ["what", "text", "why"],
           what={"type": "string", "description": "instructions, always, or skill: and its name, such as skill:compare-prices"},
@@ -90,7 +91,7 @@ def check_args(name, args):
 def about(call):
     """What a step was about, in a few words: an address, a file, a button."""
     args = call["args"] if isinstance(call["args"], dict) else {}
-    return next((str(args[a]) for a in ("url", "path", "element", "fact", "name", "goal", "what", "query", "text", "key") if args.get(a)), "")[:160]
+    return next((str(args[a]) for a in ("url", "path", "element", "fact", "name", "goal", "what", "query", "about", "text", "key") if args.get(a)), "")[:160]
 
 
 class Folder:

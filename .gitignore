@@ -46,3 +46,6 @@ Thumbs.db
 /design/
 /docs/*
 !/docs/system-architecture.html
+
+# The word vectors the Dockerfile downloads
+/words/

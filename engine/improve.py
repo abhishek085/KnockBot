@@ -189,13 +189,15 @@ class Improver:
         if kind == "tool" and rest in BY_NAME:
             return "shared", f"tools/{rest}.md"
         if where in ("instructions", "always"):
-            return "own", {"instructions": "instructions.md", "always": "memory/hard.md"}[where]
+            return ("own", "instructions.md") if where == "instructions" else ("memory", "")
         if kind == "skill" and OWN_FILE.fullmatch(f"skills/{rest}.md"):
             return "own", f"skills/{rest}.md"
         raise ValueError(f"where must be {WHERE}.")
 
     def read(self, bot, where):
         who, name = self._name(where)
+        if who == "memory":
+            return "\n".join(f"- {f['text']}" for f in self.runner.memory.may_use(bot) if f["kind"] == "hard")
         return self.runner.harness.read(name) if who == "shared" else self.home.read(bot, name)
 
     def edit(self, bot, args):
@@ -353,6 +355,8 @@ class Improver:
         who, name = self._name(where)
         if who == "shared":
             self.runner.harness.write(name, data["text"])
+        elif who == "memory":
+            self.runner.memory.add(data["text"].strip().split("\n")[-1].removeprefix("- "), "hard", who=[idea["bot"]], job=idea["job"])
         else:
             self.home.write(idea["bot"], name, data["text"])
         if not idea["check"]:

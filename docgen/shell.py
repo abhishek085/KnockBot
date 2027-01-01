@@ -75,9 +75,9 @@ def constant(file, name):
 
 
 def routes():
-    """[(method, path, function name)] in the order app.py, app_files.py and app_bots.py declare them."""
+    """[(method, path, function name)] in the order app.py and the app_ files declare them."""
     found = []
-    for n, file in enumerate(("app", "app_files", "app_bots")):
+    for n, file in enumerate(("app", "app_files", "app_bots", "app_memory", "app_improve")):
         for node in ast.walk(ast.parse(source(f"engine/{file}.py"))):
             if isinstance(node, (ast.AsyncFunctionDef, ast.FunctionDef)):
                 for d in node.decorator_list:

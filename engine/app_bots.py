@@ -1,4 +1,4 @@
-"""API routes for bots, their files and memory, workflows and the activity list."""
+"""API routes for bots and their files, workflows and the activity list."""
 import logging
 import time
 
@@ -43,8 +43,8 @@ def add_routes(app, store, runner, home, workflows, improver, changed):
         house = {**gate.DEFAULTS, **store.get("rules", {})}
         kept = lambda name: store.versions(home.key(bot, name))
         return {**info, "own_rules": info["rules"], "rules": [{"key": k, "title": v[1], "house": house[k], "level": gate.stricter(house, info["rules"])[k]} for k, v in gate.RULES.items()],
-                "skills": [s | {"versions": kept(f"skills/{s['name']}.md")} for s in home.skills(bot)], "memories": home.memories(bot), "versions": kept("instructions.md"),
-                "reads": sum(len(t.split()) for t in [info["instructions"], *(m["text"] for m in home.memories(bot) if m["kind"] == "hard")]),
+                "skills": [s | {"versions": kept(f"skills/{s['name']}.md")} for s in home.skills(bot)], "versions": kept("instructions.md"),
+                "reads": len(info["instructions"].split()) + runner.memory.hard_words(bot),
                 "jobs": sum(j["bot"] == bot for j in store.jobs())}
 
     @app.post("/api/bots")
@@ -74,6 +74,7 @@ def add_routes(app, store, runner, home, workflows, improver, changed):
             if j["bot"] == bot and runner.mood(j["id"]) != "idle":
                 await runner.stop(j["id"])
         home.remove_bot(bot)
+        runner.memory.without_bot(bot)
         log.info("bot removed bot=%s", bot)
         changed()
         return {"ok": True}
@@ -96,25 +97,6 @@ def add_routes(app, store, runner, home, workflows, improver, changed):
     def delete_skill(bot: str, name: str):
         need(bot)
         told(lambda: home.delete(bot, f"skills/{name}.md"))
-        changed()
-        return {"ok": True}
-
-    @app.post("/api/bots/{bot}/memory")
-    def memory(bot: str, body: dict):
-        """act: add, forget, harden (soft becomes hard) or refresh (a faded one counts again)"""
-        need(bot)
-        text, kind, act = " ".join(str(body.get("text", "")).split())[:500], body.get("kind"), body.get("act")
-        owner = "" if body.get("everyone") else bot
-        if not text or kind not in ("hard", "soft") or act not in ("add", "forget", "harden", "refresh"):
-            raise HTTPException(400, "Write something to remember.")
-        if act == "add" and not home.remember(owner, text, kind):
-            raise HTTPException(400, "It already knows that.")
-        if act == "refresh":
-            store.recall(owner, text, 0)
-        if act in ("forget", "harden"):
-            home.forget(owner, text, kind)
-        if act == "harden":
-            home.remember(owner, text, "hard")
         changed()
         return {"ok": True}
 

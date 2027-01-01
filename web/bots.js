@@ -6,7 +6,7 @@ import { ICONS, ask, button, dirty, editor, icon, picked } from "./pane.js";
 const COLORS = ["#6a5cff", "#0f9f9a", "#e8612c", "#d6408f", "#2f7de1", "#6b8e23", "#b7791f", "#64748b"];
 const rarest = (colors, bots) => { const used = (c) => bots.filter((b) => b.color === c).length; return colors.reduce((a, c) => (used(c) < used(a) ? c : a)); };  // so bots look different
 const SHAPES = { arch: "Arch", square: "Square", gable: "Gable", twin: "Twin" };
-const TABS = { about: "About", instructions: "Instructions", skills: "Skills", memory: "Memory", rules: "Rules" };
+const TABS = { about: "About", instructions: "Instructions", skills: "Skills", rules: "Rules" };
 let state = null, id = "", tab = "about", skill = "", bot = null, shown = "", draft = null;
 
 export async function showBots(parts, now) {
@@ -38,7 +38,7 @@ function draw() {
   const pane = $("botpane"), scroll = pane.scrollTop, on = el("button", { type: "button", className: "switch", attrs: { role: "switch", "aria-checked": String(bot.on), "aria-label": `${bot.name} is on` }, onclick: flip }, el("i"));
   pane.replaceChildren(el("header", {}, el("a", { className: "btn ghost back", href: "#bots", attrs: { "aria-label": "Back to all bots" } }, icon(ICONS.back)), face(bot, 64, bot.on ? "idle" : "sleep"), el("div", {}, el("h1", { textContent: bot.name }), el("small", { textContent: bot.role || "No description yet" })), el("div", { className: "row" }, el("span", { className: "soft", textContent: bot.on ? "On" : "Off" }), on)),
     el("nav", { className: "tabs", attrs: { "aria-label": bot.name } }, Object.entries(TABS).map(([t, name]) => el("a", { href: `#bots/${bot.id}/${t}`, textContent: name + (t === "skills" && bot.skills.length ? ` ${bot.skills.length}` : ""), attrs: { "aria-current": t === tab ? "page" : null } }))),
-    { about, instructions, skills, memory, rules }[tab]());
+    { about, instructions, skills, rules }[tab]());
   pane.scrollTop = scroll;
 }
 async function flip() {
@@ -66,7 +66,7 @@ function about() {
   return el("div", { className: "card form" }, line("Name", bot.name, (name) => name && change({ name })), line("What it does", bot.role, (role) => change({ role }), "Finds things on the web"), ...looks(bot, change), uses(bot, change),
     el("label", { className: "field" }, el("span", { textContent: "Brain" }), pick),
     el("div", { className: "row ends" }, el("a", { className: "btn", href: `#start/${bot.id}`, textContent: `Give ${bot.name} a job` }), el("a", { className: "btn", href: `/api/bots/${bot.id}/export`, attrs: { download: `${bot.id}.zip` }, textContent: "Export", title: "Its look, instructions and skills. Never memory, chats or keys" }), button("Delete bot", async () => {
-      if (await ask({ title: `Delete ${bot.name}?`, about: "Its instructions, skills and memory go. Its past jobs and your files stay.", yes: "Delete bot", danger: true })) { try { await api("bots/" + bot.id, "DELETE"); location.hash = "bots"; } catch (e) { said(e); } }
+      if (await ask({ title: `Delete ${bot.name}?`, about: "Its instructions and skills go. Its past jobs and your files stay.", yes: "Delete bot", danger: true })) { try { await api("bots/" + bot.id, "DELETE"); location.hash = "bots"; } catch (e) { said(e); } }
     }, "quiet")));
 }
 
@@ -74,7 +74,7 @@ function about() {
 const saveOwn = (name) => { let was = null; return (text, old) => api(`bots/${bot.id}/file`, "PUT", { name, text, was: was ?? old }).then(() => { was = text.trimEnd() + "\n"; }); };
 function instructions() {
   const save = saveOwn("instructions.md"), old = bot.instructions;
-  return el("section", {}, el("p", { className: "soft", textContent: `What ${bot.name} reads before every step. A saved change counts from its next step on. With its lasting memory, that's ${bot.reads} words.${bot.reads > 800 ? " That's a lot for a small model: try moving parts into skills." : ""}` }),
+  return el("section", {}, el("p", { className: "soft", textContent: `What ${bot.name} reads before every step. A saved change counts from its next step on. With what's always true about you, that's ${bot.reads} words.${bot.reads > 800 ? " That's a lot for a small model: try moving parts into skills." : ""}` }),
     editor({ key: `bot:${bot.id}:instructions:`, text: old, label: `${bot.name}'s instructions`, versions: bot.versions, save: (t) => save(t, old) }));
 }
 const TEMPLATE = (title) => `# ${title}\n\nUse when: \n\n1. \n`;
@@ -96,23 +96,6 @@ function skills() {
       const name = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "skill";
       try { await api(`bots/${bot.id}/file`, "PUT", { name: `skills/${name}.md`, text: TEMPLATE(title), was: "" }); location.hash = `bots/${bot.id}/skills/${name}`; } catch (e) { said(e.status === 409 ? new Error("It already has a skill with that name.") : e); }
     }, "main")));
-}
-
-// ---- memory
-function memory() {
-  const act = (m, act, more = {}) => api(`bots/${bot.id}/memory`, "POST", { act, text: m.text, kind: m.kind, everyone: !m.bot, ...more }).then(() => (shown = "")).catch(said);
-  const adder = (kind, placeholder) => {
-    const box = el("input", { placeholder, autocomplete: "off", maxLength: 300, attrs: { "aria-label": kind === "hard" ? "Always remember" : "May help" } });
-    const all = el("input", { type: "checkbox" });
-    return el("form", { className: "adder", onsubmit: async (e) => { e.preventDefault(); if (!box.value.trim()) return box.focus(); try { await api(`bots/${bot.id}/memory`, "POST", { act: "add", kind, text: box.value, everyone: all.checked }); box.value = ""; box.blur(); shown = ""; refreshBots(state); } catch (err) { said(err); } } }, box, el("label", { className: "tick" }, all, "Every bot"), el("button", { className: "btn", textContent: "Add" }));
-  };
-  const rows = (kind) => bot.memories.filter((m) => m.kind === kind).map((m) => el("div", { className: "rule site" + (m.faded ? " dim" : "") }, el("div", {}, el("b", { textContent: m.text }), el("p", { className: "soft", textContent: [m.bot ? "" : "Every bot knows this.", kind === "soft" ? (m.faded ? "Faded: it isn't used any more." : m.used ? `Helped ${m.used} ${m.used === 1 ? "time" : "times"}, last ${when(m.at)}.` : "Not used yet.") : ""].filter(Boolean).join(" ") })),
-    el("div", { className: "row" }, m.faded ? button("Use it again", () => act(m, "refresh")) : null, kind === "soft" ? button("Always remember", () => act(m, "harden")) : null, button("Forget", () => act(m, "forget"), "quiet"))));
-  const part = (kind, none) => { const r = rows(kind); return el("div", { className: "lines" }, r.length ? r : el("p", { className: "soft none", textContent: none })); };
-  return el("section", {}, el("h2", { textContent: "Always true" }), el("p", { className: "soft", textContent: `${bot.name} reads all of this before every step. Only you can change it. A limit that must hold belongs under Rules, where code enforces it.` }),
-    el("div", { className: "card" }, adder("hard", "No meetings before 9 AM"), part("hard", "Nothing yet.")),
-    el("h2", { textContent: "Picked up along the way" }), el("p", { className: "soft", textContent: `${bot.name} adds these itself and uses them when they fit the job. One that isn't used for 30 days fades.` }),
-    el("div", { className: "card" }, adder("soft", "Prefers nonstop flights"), part("soft", "Nothing yet. It learns as you work together.")));
 }
 
 // ---- rules: the house rules, or stricter

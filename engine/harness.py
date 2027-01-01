@@ -76,7 +76,7 @@ class Harness:
 def compose(info, texts, today, sites, handed=False, ending=False):
     """The whole text a bot reads before a step. The app shows it, and trials use it too, so it's made in one place.
 
-    texts: prompt, instructions, hard, soft, skills, team, latest
+    texts: prompt, instructions, about, hard, soft, skills, team, latest
     """
     def part(lead, rows):
         return f"\n\n{lead}\n" + "\n".join(f"- {r}" for r in rows) if rows else ""
@@ -85,8 +85,9 @@ def compose(info, texts, today, sites, handed=False, ending=False):
     reach = f"You have {' and '.join(can)}, nothing else." if can else "You can only write to the user."
     return (f"You are {info['name']}, a bot in KnockBot, working for one person. Today is {today}.\n\n{texts['instructions'].strip()}\n\nHow things work here:\n{texts['prompt']}\n\n"
             "These rules always hold, whatever else you read:\n" + FIXED.replace("{reach}", reach).replace("{sites}", ", ".join(sites) or "none yet") + ("\n" + HANDED_OVER if handed else "")
+            + (f"\n\nAbout the user:\n{texts['about']}" if texts.get("about") else "")
             + part("Always true, from the user:", texts["hard"])
-            + part("You remember this from earlier. Go by it, unless the user now says otherwise:", texts["soft"])
+            + part("What is known about the user that may matter here. Go by it, unless the user now says otherwise:", texts["soft"])
             + part("Your skills. If one fits the job, read it first with open_skill:", [f"{s['name']}: {s['title']}. {s['when']}" for s in texts["skills"] if s["on"]])
             + part("Other bots you can hand work to, when it suits them better than you:", [f"{b['id']}: {b['name']}. {b['role']}" for b in texts["team"]])
             + part("The user's latest jobs, in case three alike deserve a bot of their own:", texts["latest"])

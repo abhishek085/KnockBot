@@ -6,6 +6,7 @@ import { $, api, daysAgo, el, said, toast, when } from "./dom.js";
 import { face, watchPointer } from "./faces.js";
 import { refreshFiles, showFiles } from "./files.js";
 import { feedback, refreshImprove, showImprove } from "./improve.js";
+import { learned, minded, refreshMemory, showMemory, wireMemory } from "./memory.js";
 import { ask as sure } from "./pane.js";
 import { refreshWorkflows, showWorkflows } from "./workflows.js";
 
@@ -18,9 +19,9 @@ let page = "jobs", current = null, chosenBot = null;
 function botOf(id) { return state.bots.find((b) => b.id === id) || { id, name: id, color: "#85858d", shape: "arch", role: "" }; }
 const wide = matchMedia("(min-width: 861px)");
 
-// ---- where you are: #new, #job/id, #list, #start/bot, #dashboard, #files/path, #bots/id/tab, #workflows/id, #improve, #rules, #brain, #advanced/what
-const PAGES = ["dashboard", "files", "bots", "workflows", "improve", "rules", "brain", "advanced"];
-const SHOW = { files: showFiles, bots: showBots, workflows: showWorkflows, improve: showImprove, advanced: showAdvanced }, REFRESH = { files: refreshFiles, bots: refreshBots, workflows: refreshWorkflows, improve: refreshImprove, advanced: refreshAdvanced };
+// ---- where you are: #new, #job/id, #list, #start/bot, #dashboard, #files/path, #bots/id/tab, #memory/tab/thing, #workflows/id, #improve, #rules, #brain, #advanced/what
+const PAGES = ["dashboard", "files", "bots", "memory", "workflows", "improve", "rules", "brain", "advanced"];
+const SHOW = { files: showFiles, bots: showBots, memory: showMemory, workflows: showWorkflows, improve: showImprove, advanced: showAdvanced }, REFRESH = { files: refreshFiles, bots: refreshBots, memory: refreshMemory, workflows: refreshWorkflows, improve: refreshImprove, advanced: refreshAdvanced };
 const tools = { botOf, stepWords: (s) => stepWords(s), startWith: (text) => { $("starttext").value = text; location.hash = "new"; requestAnimationFrame(() => { grow($("starttext")); $("starttext").focus(); }); } };
 function route() {
   const [name, ...parts] = location.hash.slice(1).split("/"), id = parts[0];
@@ -41,6 +42,7 @@ function route() {
   if (view === "brain") pick(state.brain.provider || "local");
   drawList();
 }
+wireMemory();
 addEventListener("hashchange", route);
 
 // ---- the list
@@ -73,6 +75,9 @@ function drawList() {
   $("count").hidden = !knocking;
   $("count").textContent = knocking;
   $("count").setAttribute("aria-label", `${knocking} knocking`);
+  $("guesscount").hidden = !state.guesses;
+  $("guesscount").textContent = state.guesses;
+  $("guesscount").setAttribute("aria-label", `${state.guesses} to look at`);
   $("ideacount").hidden = !state.ideas;
   $("ideacount").textContent = state.ideas;
   $("ideacount").setAttribute("aria-label", `${state.ideas} to decide`);
@@ -120,9 +125,9 @@ const STEP = {
   browser_navigate: "Opened", browser_navigate_back: "Went back", browser_snapshot: "Read the page", browser_find: "Looked for",
   browser_wait_for: "Waited", browser_click: "Clicked", browser_type: "Typed", browser_fill_form: "Filled in a form", load_page_parts: "Loaded missing parts", web_search: "Searched the web for",
   browser_select_option: "Chose an option", browser_press_key: "Pressed", list_files: "Looked in your files", read_file: "Read", write_file: "Saved", make_pdf: "Made", move_file: "Moved", delete_file: "Deleted",
-  remember: "Remembered:", open_skill: "Used its skill", suggest_change: "Suggested a change", suggest_bot: "Suggested a bot:", hand_off: "Handed over:",
+  remember: "Remembered:", find_links: "Looked in your links", open_skill: "Used its skill", suggest_change: "Suggested a change", suggest_bot: "Suggested a bot:", hand_off: "Handed over:",
 };
-const PLAIN = new Set(["browser_snapshot", "browser_navigate_back", "browser_wait_for", "browser_fill_form", "browser_select_option", "list_files", "load_page_parts"]);
+const PLAIN = new Set(["browser_snapshot", "browser_navigate_back", "browser_wait_for", "browser_fill_form", "browser_select_option", "list_files", "load_page_parts", "find_links"]);
 const stepWords = (s) => s.tool === "suggest_change" && s.about.startsWith("skill:") ? ["Improved its skill", s.about.slice(6).trim()] : [STEP[s.tool] || "Took a step", PLAIN.has(s.tool) || /^e\d+$/.test(s.about) ? "" : s.about.replace(/^https?:\/\/(www\.)?/, "")];
 const fileLink = (path) => el("a", { href: "#files/" + path.split("/").map(encodeURIComponent).join("/"), textContent: path, title: "Open the file" });
 function linked(text) {  // web addresses, and files this job made
@@ -152,9 +157,11 @@ function drawSteps(steps, live) {
 // Turn messages into blocks: what you said, what the bot said, and runs of steps in between.
 function blocks(chat) {
   const out = [];
+  let used = [];  // the memories the latest answer started from
   for (const m of chat.messages) {
+    if (m.role === "user") used = []; else if (m.minded?.length) used = m.minded;
     if (m.role === "user" || m.role === "notice") { out.push({ type: m.role, key: "m" + m.id, m }); continue; }
-    if (m.text) out.push({ type: "said", key: "m" + m.id, m });
+    if (m.text) out.push({ type: "said", key: "m" + m.id, m, used });
     for (const [i, s] of m.steps.entries()) {
       if (s.child) { out.push({ type: "handoff", key: "h" + s.child.id, c: s.child }); continue; }
       if (s.knock && s.knock.kind !== "tell" && s.knock.status === "open") continue;  // it's in the dock
@@ -168,6 +175,7 @@ function blocks(chat) {
   if (last?.type === "steps") last.live = chat.mood === "work";
   const over = chat.mood === "idle" || chat.mood === "stuck";
   out.forEach((b, i) => { if ((b.type === "said" || b.type === "notice") && (i === out.length - 1 ? over : b.type === "said" && out[i + 1].type === "user")) b.done = true; });
+  if (over && chat.learned?.length) out.push({ type: "learned", key: "learned", facts: chat.learned.slice(-5) });
   return out;
 }
 let shownJob = null, nodes = new Map(), dockKey = "", dockSince = 0;
@@ -192,7 +200,7 @@ function drawJob() {
     if (old?.sum === sum) { next.set(b.key, old); continue; }
     const inner = b.type === "user" ? el("div", { className: "you", textContent: b.m.text })
       : b.type === "notice" ? el("div", { className: "note" }, el("span", { textContent: b.m.text }), lastNotice ? el("button", { className: "btn", type: "button", textContent: "Carry on", onclick: () => api(`jobs/${current}/retry`, "POST").catch(said) }) : null, b.done ? feedback(chat.id, b.m) : null)
-      : b.type === "said" ? b.done ? el("div", {}, el("div", { className: "words" }, linked(b.m.text)), feedback(chat.id, b.m)) : el("div", { className: "words" }, linked(b.m.text)) : b.type === "knock" ? past(b.k) : b.type === "handoff" ? handed(b.c) : drawSteps(b.steps, b.live);
+      : b.type === "said" ? b.done ? el("div", {}, el("div", { className: "words" }, linked(b.m.text)), el("div", { className: "under-answer" }, feedback(chat.id, b.m), b.used?.length ? minded(b.used) : null)) : el("div", { className: "words" }, linked(b.m.text)) : b.type === "knock" ? past(b.k) : b.type === "handoff" ? handed(b.c) : b.type === "learned" ? learned(b.facts) : drawSteps(b.steps, b.live);
     if (old?.node.querySelector("details[open]")) inner.open = true;
     next.set(b.key, { sum, node: speaker === "bot" ? el("div", { className: lead ? "bot lead" : "bot" }, lead ? face(bot, 40) : null, lead ? el("b", { className: "who", textContent: bot.name }) : null, inner) : inner });
   }
@@ -488,7 +496,7 @@ async function loadJob() {
   if (!job) return;
   try {
     const chat = await api(`jobs/${job}`);
-    chat.stamp = `${chat.messages.at(-1)?.id}.${chat.messages.at(-1)?.steps.length}.${chat.browser?.url}.${chat.mood}`;
+    chat.stamp = `${chat.messages.at(-1)?.id}.${chat.messages.at(-1)?.steps.length}.${chat.browser?.url}.${chat.mood}.${JSON.stringify(chat.learned)}`;
     chats[job] = chat;
     if (job !== current) return;
     drawJob();
