@@ -1,7 +1,6 @@
-"""The home folder: bots, their skills and memory, and workflows, all as plain files.
+"""The home folder: bots, their skills, and workflows, all as plain files.
 
-home/bots/<bot>/bot.yaml, instructions.md, skills/*.md, memory/hard.md and soft.md
-home/memory/hard.md and soft.md (for every bot), home/workflows/*.yaml,
+home/bots/<bot>/bot.yaml, instructions.md, skills/*.md, home/workflows/*.yaml,
 home/harness/* (your edits of the shared guidance, see harness.py)
 """
 import io
@@ -17,9 +16,7 @@ import yaml
 log = logging.getLogger("knockbot.home")
 SHAPES = ("arch", "square", "gable", "twin")
 CAN = ("browser", "files")
-OWN_FILE = re.compile(r"instructions\.md|skills/[a-z0-9][a-z0-9-]{0,59}\.md|memory/(hard|soft)\.md")
-FADES = 30 * 86400
-RECALLED = 20  # soft memories a bot is told at once
+OWN_FILE = re.compile(r"instructions\.md|skills/[a-z0-9][a-z0-9-]{0,59}\.md")
 COMMON = set("a an and are at be can do for from get have i in is it me my of on or please some that the this to want what with you your".split())
 
 
@@ -32,7 +29,7 @@ def words(text):
 
 
 def lines(text):
-    """A memory file is a list: one memory per line."""
+    """The entries of a Markdown list, one per line."""
     return [m[1].strip() for m in re.finditer(r"^\s*[-*]\s+(.+)$", text, re.M)]
 
 
@@ -92,11 +89,11 @@ class Home:
         (self.root / "removed").mkdir(exist_ok=True)
         (self.root / "bots" / bot).rename(self.root / "removed" / f"{bot}-{int(time.time())}")
 
-    # a bot's own files. An empty bot means the memory every bot shares
+    # a bot's own files
     def _path(self, bot, name):
-        if not OWN_FILE.fullmatch(name) or (bot and not re.fullmatch(r"[\w-]+", bot)) or (not bot and not name.startswith("memory/")):
+        if not OWN_FILE.fullmatch(name) or not re.fullmatch(r"[\w-]+", bot):
             raise ValueError("That isn't one of a bot's files.")
-        return self.root / "bots" / bot / name if bot else self.root / name
+        return self.root / "bots" / bot / name
 
     def read(self, bot, name):
         path = self._path(bot, name)
@@ -118,7 +115,7 @@ class Home:
 
     @staticmethod
     def key(bot, name):
-        return f"bots/{bot}/{name}" if bot else f"everyone/{name}"
+        return f"bots/{bot}/{name}"
 
     # skills
     def skills(self, bot):
@@ -126,42 +123,6 @@ class Home:
         for p in sorted((self.root / "bots" / bot / "skills").glob("*.md")):
             found.append(as_skill(p.stem, p.read_text(encoding="utf-8", errors="replace"), p.stem not in off))
         return found
-
-    # memory
-    def memories(self, bot):
-        """Everything a bot remembers: [{"text", "kind", "bot" (empty: every bot), "faded", "used", "at"}]"""
-        found, uses, now = [], self.store.recalled(), time.time()
-        for owner in dict.fromkeys(("", bot)):
-            for kind in ("hard", "soft"):
-                for text in lines(self.read(owner, f"memory/{kind}.md")):
-                    count, at = uses.get((owner, text), (0, None))
-                    if kind == "soft" and at is None:
-                        self.store.recall(owner, text, count=0)  # written by hand: it starts to age today
-                        at = now
-                    found.append({"text": text, "kind": kind, "bot": owner, "used": count, "at": at, "faded": kind == "soft" and now - at > FADES})
-        return found
-
-    def recall(self, bot, request):
-        """What a bot is told before a step: all hard memory, and soft ones, best fit first, then the latest.
-        Fit only sets the order: "a quick dinner" shares no word with "allergic to nuts"."""
-        every, asked = self.memories(bot), words(request)
-        soft = sorted((m for m in every if m["kind"] == "soft" and not m["faded"]), key=lambda m: (-len(words(m["text"]) & asked), -m["at"]))
-        return [m["text"] for m in every if m["kind"] == "hard"], soft[:RECALLED]
-
-    def remember(self, bot, text, kind="soft", by="you"):
-        """False if it already knew."""
-        text = " ".join(text.split())
-        if any(words(m["text"]) == words(text) for m in self.memories(bot) if m["kind"] == kind or m["kind"] == "hard"):
-            return False
-        name = f"memory/{kind}.md"
-        old = self.read(bot, name)
-        self.write(bot, name, (old.rstrip() + "\n" if old.strip() else "") + f"- {text}\n", by)
-        self.store.recall(bot, text, count=0)
-        return True
-
-    def forget(self, bot, text, kind):
-        name = f"memory/{kind}.md"
-        self.write(bot, name, "".join(row for row in self.read(bot, name).splitlines(True) if lines(row) != [text]))
 
     # sharing a bot: never its memory, chats, files or model
     def pack(self, bot):

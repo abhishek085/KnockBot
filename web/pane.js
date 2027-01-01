@@ -27,6 +27,7 @@ export function ask({ title, about, yes = "OK", input, danger }) {
 const unsaved = new Map();
 addEventListener("beforeunload", (e) => { if (unsaved.size) e.preventDefault(); });
 export const dirty = (key) => unsaved.has(key);
+export const prefill = (key, text) => unsaved.set(key, text);  // opens in the editor, not saved yet
 export function editor({ key, text, label, versions = [], save, placeholder = "" }) {
   const box = el("textarea", { className: "write", value: unsaved.get(key) ?? text, placeholder, attrs: { "aria-label": label } });
   const go = el("button", { type: "button", className: "btn main", textContent: "Save" }), undo = button("Undo changes", () => { box.value = text; mark(); box.focus(); }, "quiet"), says = el("span", { className: "soft", attrs: { role: "status" } });

@@ -7,7 +7,10 @@ What people using KnockBot will notice. The format follows [Keep a Changelog](ht
 ### Added
 
 - **Jobs**: each has its own chat, history and browser, and up to three work at once
-- **Bots** you make in the app, with instructions, skills, memory, their own model and stricter rules. Export and import them
+- **Bots** you make in the app, with instructions, skills, their own model and stricter rules. Export and import them
+- **Memory**: one page with what your bots know about you, as a list and a map. They learn it from your own words, you choose which bots may use what, and you can edit, undo, export or forget all of it
+- **About you**: a short text every bot reads, written from your memories and approved by you
+- **Links**: every link you share is kept with the date and your words, so you can ask for it later
 - **Teamwork**: bots hand work to each other
 - **Workflows** with approval steps and schedules
 - **Files**: a folder tree, viewer and editor, PDFs, old versions, and what bots may do with each file

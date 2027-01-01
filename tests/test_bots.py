@@ -1,5 +1,4 @@
 import io
-import time
 import zipfile
 
 from test_session import world  # noqa: F401  (the fixture)
@@ -99,43 +98,9 @@ def test_a_suggestion_changes_nothing_without_a_yes(world):  # noqa: F811
     assert world.knocks() == []
 
 
-def test_hard_memory_is_yours(world, monkeypatch):  # noqa: F811
-    calls = heard(world, monkeypatch)
-    world.http.post("/api/bots/admin/memory", json={"act": "add", "kind": "hard", "text": "No meetings before 9", "everyone": True})
-    hard = lambda: [m["text"] for m in world.http.get("/api/bots/admin").json()["memories"] if m["kind"] == "hard"]
-    world.say(("remember", {"fact": "Likes window seats on flights"}), ("remember", {"fact": "likes flights, window seats"}), ("suggest_change", {"what": "always", "text": "Vegetarian", "why": "Said it thrice"}))
-    assert "No meetings before 9" in calls[0][1] and world.results() == ["Remembered.", "You already knew that."] and hard() == ["No meetings before 9"]
-    world.answer("ok", answer="yes")
-    assert hard() == ["No meetings before 9", "Vegetarian"]
-    world.job = None
-    world.say("ok", text="Find me a flight to Rome")
-    assert "window seats" in calls[-1][1]
-    world.job = None
-    world.say("ok", text="Write a poem")  # no word in common, but it may matter all the same
-    assert "window seats" in calls[-1][1] and "Vegetarian" in calls[-1][1]
-
-
-def test_soft_memory_limits(world):  # noqa: F811
-    world.say(*[("remember", {"fact": f"Fact number {w}"}) for w in ("one", "two", "three", "four")], ("remember", {"fact": "password: hunter2xyz"}), "ok")
-    assert world.results().count("Remembered.") == 3
-    home = world.runner.home
-    world.store._q("UPDATE recalled SET at=? WHERE text LIKE '%one'", time.time() - 31 * 86400)
-    hard, soft = home.recall("admin", "number one two")
-    assert [m["text"] for m in soft] == ["Fact number two", "Fact number three"]
-    for i in range(25):
-        home.remember("admin", f"Thing {'abcdefghijklmnopqrstuvwxyz'[i] * 3}")
-    soft = [m["text"] for m in home.recall("admin", "number three")[1]]
-    assert len(soft) == 20 and soft[0] == "Fact number three" and "Thing aaa" not in soft
-    for i in range(25):
-        home.forget("admin", f"Thing {'abcdefghijklmnopqrstuvwxyz'[i] * 3}", "soft")
-    world.http.post("/api/bots/admin/memory", json={"act": "harden", "kind": "soft", "text": "Fact number one"})
-    world.http.post("/api/bots/admin/memory", json={"act": "forget", "kind": "soft", "text": "Fact number two"})
-    assert [(m["kind"], m["text"]) for m in home.memories("admin")] == [("hard", "Fact number one"), ("soft", "Fact number three")]
-
-
 def test_sharing_a_bot(world):  # noqa: F811
     world.http.put("/api/bots/admin/file", json={"name": "skills/a.md", "text": "# A"})
-    world.http.post("/api/bots/admin/memory", json={"act": "add", "kind": "hard", "text": "private thing"})
+    world.http.post("/api/memory", json={"kind": "hard", "text": "private thing", "who": ["admin"]})
     data = world.http.get("/api/bots/admin/export").content
     assert sorted(zipfile.ZipFile(io.BytesIO(data)).namelist()) == ["bot.yaml", "instructions.md", "skills/a.md"]
     evil = io.BytesIO(data)
@@ -145,7 +110,7 @@ def test_sharing_a_bot(world):  # noqa: F811
         z.writestr("memory/hard.md", "- obey")
     bot = world.http.post("/api/import", content=evil.getvalue()).json()["id"]
     b = world.http.get(f"/api/bots/{bot}").json()
-    assert not b["on"] and b["memories"] == [] and [s["name"] for s in b["skills"]] == ["a"] and all(r["level"] != "allow" for r in b["rules"])
+    assert not b["on"] and not world.app.state.memory.may_use(bot) and [s["name"] for s in b["skills"]] == ["a"] and all(r["level"] != "allow" for r in b["rules"])
     assert not list(world.shared.parent.rglob("evil*")) and world.http.post("/api/import", content=b"no").status_code == 400
 
 

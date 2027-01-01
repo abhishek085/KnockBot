@@ -13,6 +13,7 @@ from .brain import BrainError, name_job, new_id, think
 from .browser import BrowserError
 from .harness import Harness, compose
 from .home import OWN_FILE, as_skill
+from .memory import lasting
 from .sites import clean_site, plain_host
 from .store import short_title
 from .tools import BY_NAME, FILE_TOOLS, TOOLS, check_args
@@ -24,7 +25,7 @@ AT_ONCE = 3        # jobs working at the same time
 OPEN_BROWSERS = 6  # pages kept open; the longest unused one closes first
 DEEP = 3           # bots handing work to bots handing work to bots
 HANDED = 20        # handoffs in one job
-REMEMBERED = 3     # new memories from one job
+REMEMBERED = 3     # memories a bot saves itself in one job
 SKILLED = 3        # skills changed in one job without asking
 COLORS = ["#0f9f9a", "#e8612c", "#d6408f", "#2f7de1", "#6b8e23", "#b7791f", "#64748b", "#6a5cff"]
 log = logging.getLogger("knockbot.agent")
@@ -55,11 +56,13 @@ def pending(history):
 
 
 class Runner:
-    def __init__(self, store, new_browser, folder, home, frames, changed, door, search=None):
+    def __init__(self, store, new_browser, folder, home, frames, changed, door, memory, search=None):
         self.store, self.new_browser, self.folder = store, new_browser, folder
         self.home, self.bots, self.frames, self.changed = home, home.bots, frames, changed  # bots() reads the files again each time
         self.door, self.sites, self.search = door, door.sites, search
-        self.harness = Harness(home.root, store)
+        self.harness, self.memory = Harness(home.root, store), memory
+        self.after = lambda job: None  # told when one of your jobs is done
+        self.minded = {}  # job: the memories its next answer starts from
         self.tasks, self.queued = {}, set()
         self.browsers = {}  # job: its own browser, the last used one last
         self.turns = asyncio.Semaphore(AT_ONCE)
@@ -180,6 +183,7 @@ class Runner:
                             parent = self.store.job(job)["parent"]
                             if not parent:
                                 self.sites.end_job(job)
+                                self.after(job)
                         return
                     self.changed()
                 log.warning("run paused job=%s after %s steps", job, MAX_STEPS)
@@ -226,7 +230,8 @@ class Runner:
         brain = self.brain(info)
         system = self._system(row, info, history, left <= WRAP_UP)
         reply = await think(brain, system, history, self.tools(info, row["parent"]), self.note(job, brain))
-        self.store.add(job, role="assistant", **reply)
+        minded = self.minded.pop(job, None) if history[-1]["role"] == "user" else None  # the memories this answer starts from
+        self.store.add(job, role="assistant", **reply, **({"minded": minded} if minded else {}))
         return bool(reply["calls"])
 
     def within_cap(self):
@@ -246,6 +251,8 @@ class Runner:
             off |= FILE_TOOLS
         if not any(s["on"] for s in self.home.skills(info["id"])):
             off.add("open_skill")
+        if not self.memory.links():
+            off.add("find_links")
         if not self._team(info):
             off.add("hand_off")
         if info["id"] != "admin":
@@ -256,9 +263,8 @@ class Runner:
         return [t | {"description": says[t["name"]]} for t in TOOLS if t["name"] not in off]
 
     def texts(self, info, request="", handed=False):
-        """The pieces of what a bot reads. soft has the whole memories, so it's known which ones were used."""
-        hard, soft = self.home.recall(info["id"], request)
-        return {"prompt": self.harness.read("prompt.md"), "instructions": info["instructions"], "hard": hard, "soft": soft, "skills": self.home.skills(info["id"]), "team": self._team(info),
+        """The pieces of what a bot reads. soft has the whole memories; fits says which of them the job brought up."""
+        return {**self.memory.recall(info["id"], request), "prompt": self.harness.read("prompt.md"), "instructions": info["instructions"], "skills": self.home.skills(info["id"]), "team": self._team(info),
                 "latest": [j["title"] for j in self.store.jobs()[:15] if not j["parent"]] if info["id"] == "admin" and not handed else []}
 
     def today(self):  # the date where the user is. No time: it would undo the model's cache every minute
@@ -275,8 +281,8 @@ class Runner:
         asked = [m["text"] for m in history if m["role"] == "user"]
         texts = self.texts(info, " ".join(asked[:1] + asked[-1:]), row["parent"])
         if history[-1]["role"] == "user":
-            for m in texts["soft"]:
-                self.store.recall(m["bot"], m["text"])
+            self.memory.helped(texts["fits"])
+            self.minded[row["id"]] = texts["fits"]
         return compose(info, texts | {"soft": [m["text"] for m in texts["soft"]]}, self.today(), sorted(self.sites.for_job(self.store.root(row["id"])))[:60], row["parent"], ending)
 
     async def _handle(self, job, call):
@@ -311,7 +317,9 @@ class Runner:
             found = next((s for s in self.home.skills(info["id"]) if s["on"] and args["name"] in (s["name"], s["title"])), None)
             return found["text"] if found else "You have no skill with that name."
         if name == "remember":
-            return self._remember(row, args["fact"])
+            return self._remember(row, args["fact"], args.get("always") is True)
+        if name == "find_links":
+            return self.memory.find_links(str(args.get("about", "")), lambda t: datetime.datetime.fromtimestamp(t, zone(self.store.get("tz"))).strftime("%A, %B %-d, %Y"))
 
         if self.store.was_started(cid):
             return "KnockBot restarted during this, so it may or may not have happened. Check before you try again."
@@ -427,28 +435,30 @@ class Runner:
         return f"Sent back: {note}" if knock["answer"]["answer"] == "back" else note or knock["draft"]
 
     # memory and getting better
-    def _remember(self, row, fact):
+    def _remember(self, row, fact, always=False):
         fact, history = " ".join(fact.split())[:300], self.store.messages(row["id"])
         said = {m["call"]: m["text"] for m in history if m["role"] == "tool"}
         mine = [c for m in history for c in m.get("calls", []) if c["name"] == "remember" and said.get(c["id"], "").startswith("Remembered")]
         if len(mine) >= REMEMBERED:
             return "That's enough new memories for one job."
-        if not fact or {f.kind for f in details.look(fact, mine=self.store.get("mine", []))} & details.ALWAYS_ASK:
-            return "KnockBot doesn't keep passwords, card, bank or social security numbers in memory."
-        browser = self.browsers.get(row["id"])
-        if browser and browser.url.startswith("http"):  # a page may have planted it, so you can see where it came from
-            fact += f" (from a job on {gate.site_of(browser.url).removeprefix('www.')})"
-        if not self.home.remember(row["bot"], fact, by=row["bot"]):
+        always = always and any(lasting(m["text"]) for m in history if m["role"] == "user")  # your word, not the bot's
+        asked = next((m["id"] for m in reversed(history) if m.get("calls")), None)  # this step was written before its own results came
+        web = self._used_web(row["id"], until=asked)  # a page may have planted it, so it waits for your yes
+        try:
+            saved = self.memory.add(fact, "hard" if always else "soft", sure=not web, by=row["bot"], job=self.store.root(row["id"]))
+        except ValueError as e:
+            return str(e)
+        if not saved:
             return "You already knew that."
-        self.store.did(row["id"], row["bot"], f"Remembered: {fact}", "Bots may do this. You can forget it under Bots")
+        self.store.did(row["id"], row["bot"], f"Remembered: {fact}", "It waits for your yes under Memory" if web else "Bots may do this. You can forget it under Memory")
         return "Remembered."
 
     @staticmethod
     def _own_file(what):
-        return "memory/hard.md" if what == "always" else "instructions.md" if what == "instructions" else f"skills/{what.removeprefix('skill:').strip()}.md"
+        return "instructions.md" if what == "instructions" else f"skills/{what.removeprefix('skill:').strip()}.md"
 
     def _bad_change(self, args):
-        if not OWN_FILE.fullmatch(self._own_file(args["what"])) or not (args["what"] in ("always", "instructions") or args["what"].startswith("skill:")):
+        if args["what"] != "always" and (not OWN_FILE.fullmatch(self._own_file(args["what"])) or not (args["what"] == "instructions" or args["what"].startswith("skill:"))):
             return "Say what to change: instructions, always, or skill: and a short name with dashes, such as skill:compare-prices."
         if not args["text"].strip() or len(args["text"]) > (300 if args["what"] == "always" else 20_000):
             return "That text is empty or too long."
@@ -499,9 +509,9 @@ class Runner:
             return self._replace(args["path"], args)
         if name == "suggest_change":
             bot, what = self.store.job(job)["bot"], args["what"]
-            old = self.home.read(bot, self._own_file(what))
             if what == "always":
                 return gate.Action("self", f"Always remember: {args['text'].strip()}", args["why"][:1500])
+            old = self.home.read(bot, self._own_file(what))
             title = "Change its own instructions" if what == "instructions" else f"{'Change its' if old else 'Learn a new'} skill: {what.removeprefix('skill:').strip()}"
             free = what != "instructions" and not self._used_web(job) and self._skilled(job) < SKILLED
             return gate.Action("skills" if free else "self", title, args["why"][:1500], seen=hashlib.sha256(old.encode()).hexdigest(), diff=changes(old, args["text"]))
@@ -537,11 +547,11 @@ class Runner:
         return gate.Action("risky", f"Replace {name} in your shared folder", "" if diff else (new or args.get("markdown", ""))[:1500], seen=self.folder.mark(old), diff=diff,
                            copy=self.folder.inside(copy) if may_copy else "")
 
-    def _used_web(self, job):
-        """Whether text from the web can have reached this job: a page may have planted a "better" skill."""
+    def _used_web(self, job, until=None):
+        """Whether text from the web can have reached this job: a page may have planted a "better" skill. until: the message to stop at."""
         family = self.store.family(self.store.root(job))
         makers = self.store.makers()
-        for call in (c for j in family for m in self.store.messages(j) for c in m.get("calls", [])):
+        for call in (c for j in family for m in self.store.messages(j) if m["id"] != until for c in m.get("calls", [])):
             if call["name"] in WEB_TOOLS:
                 return True
             if call["name"] == "read_file" and isinstance(call["args"], dict):  # a file from an earlier job that used the web
@@ -599,7 +609,10 @@ class Runner:
         bot = self.store.job(job)["bot"]
         if name == "suggest_change":
             if args["what"] == "always":
-                return "It's in your lasting memory now." if self.home.remember(bot, args["text"], "hard") else "You already knew that."
+                try:
+                    return "It's in your lasting memory now." if self.memory.add(args["text"], "hard", who=[bot], job=self.store.root(job)) else "You already knew that."
+                except ValueError as e:
+                    return f"That didn't work. {e}"
             self.home.write(bot, self._own_file(args["what"]), args["text"].strip() + "\n", by=bot)
             return "The change is saved."
         if name == "suggest_bot":

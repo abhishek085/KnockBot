@@ -104,7 +104,20 @@ In Safari choose *File → Add to Dock*, in Chrome *Cast, save and share → Ins
 </tr>
 </table>
 
-You also make your own **bots**, each with its own look, instructions, skills, memory and model. Bots can hand work to each other, and you can export one to share it.
+You also make your own **bots**, each with its own look, instructions, skills and model. Bots can hand work to each other, and you can export one to share it.
+
+## It gets to know you
+
+Tell a bot something once and the others know it too. **Memory** is one page for all your bots:
+
+![The Memory map: Sam in the middle, with lines to projects, goals, interests, places and people, such as building Birdfeed and looking for a sales engineer job](assets/memory.png)
+
+- **It learns from your own words.** After a job, KnockBot picks out what will help later: your projects, goals and how you like things done. What it only guesses waits for your yes.
+- **"Always" means always.** Say *always*, *never* or *from now on*, and bots read it before every step from then on. *Undo* is right there in the chat.
+- **You decide who knows what.** Each memory is for every bot or only the ones you choose. Edit it, forget it, or export everything.
+- **Links have their own shelf.** Share a link and it's kept with the date and your reason. Later, ask *"what was that link about herons?"*
+
+It takes one short extra call to your model per job, and you can turn it off.
 
 ## The harness
 
@@ -114,7 +127,7 @@ A language model only writes text. The **harness** is the code around it that tu
 
 One step of a job goes like this:
 
-1. The bot's instructions, skills, memory and the job so far go to your model. It suggests **one step**.
+1. The bot's instructions and skills, what it may know about you, and the job so far go to your model. It suggests **one step**.
 2. Code in [`engine/gate.py`](engine/gate.py) sorts that step: allow, knock or block. No model takes part in this decision.
 3. If it's a knock, the bot waits for you. If it's allowed, the harness does it and gives the result back to the model.
 4. This repeats until the job is done. After 60 steps a run pauses, so a confused bot can't go on forever.
@@ -180,22 +193,23 @@ There are other good projects. Pick the one that fits you.
 - Bots live in containers. No folder of your computer is mounted; they see only the files you add to the app.
 - The browser reaches only sites you allowed, and never your home network.
 - Before a bot gives a website an email, phone number, address or anything you listed under *My details*, it knocks.
+- KnockBot learns about you only from what you write, never from web pages. Passwords and card numbers are refused, and health, money and family are left out unless you ask it to remember them.
 - Your data stays in Docker volumes on your computer. There is no tracking.
 
 **What you should know**
 
-- **What a bot reads goes to the model you chose.** With a local model it stays with you.
+- **What a bot reads goes to the model you chose**, including the memories it may use. With a local model it stays with you.
 - **Web searches leave your computer.** They go to public search engines, without an account.
 - **Web pages can try to trick a bot.** Knocks limit the damage, but a tricked bot can still read the files you share and send things to sites you allowed. Mark private files *Not see it*, or leave them out.
 - **It isn't perfect at spotting things.** Risky buttons are found by their English words, and personal details by how they look or what the field is called. An unusual label or a reworded detail can get past. That's why every button knocks at first.
-- **Your API key and My details are stored unencrypted** in KnockBot's Docker volume.
+- **Your API key, My details and memories are stored unencrypted** in KnockBot's Docker volume.
 - **Bots can't sign in to websites yet**, so they only use public pages.
 
 Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ## Your data
 
-Everything is in three Docker volumes: `files` (what you share with bots), `home` (bots and workflows, as plain files) and `data` (chats, settings, your key). To back up the first two:
+Everything is in three Docker volumes: `files` (what you share with bots), `home` (bots and workflows, as plain files) and `data` (chats, memories, links, settings, your key). To back up the first two:
 
 ```sh
 docker compose cp engine:/shared ./backup-files
@@ -227,4 +241,4 @@ KnockBot comes from the [Nokast](https://nokast.substack.com) community. Bug rep
 
 ## License
 
-[MIT](LICENSE). The fonts in `web/fonts` have their own open licenses. [SearXNG](https://github.com/searxng/searxng) (AGPL-3.0) and [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) run as separate containers under their own licenses.
+[MIT](LICENSE). The fonts in `web/fonts` have their own open licenses. [SearXNG](https://github.com/searxng/searxng) (AGPL-3.0) and [Playwright MCP](https://github.com/microsoft/playwright-mcp) (Apache-2.0) run as separate containers under their own licenses. The word vectors that find memories by meaning are [potion-base-8M](https://huggingface.co/minishlab/potion-base-8M) (MIT).

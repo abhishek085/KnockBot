@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from engine import agent, app as app_module
+from engine import agent, app as app_module, learn
 from engine.brain import BrainError, to_claude, to_openai
 from engine.browser import Browser, readable
 from engine.tools import check_args
@@ -38,14 +38,18 @@ def world(tmp_path, monkeypatch):
             raise step
         if isinstance(step, str):
             return {"text": step, "calls": []}
-        name, args = step
-        return {"text": "", "calls": [{"id": f"c{time.monotonic_ns()}", "name": name, "args": args}]}
+        calls = step if isinstance(step, list) else [step]  # a list: several calls in one step
+        return {"text": "", "calls": [{"id": f"c{time.monotonic_ns()}-{n}", "name": name, "args": args} for n, (name, args) in enumerate(calls)]}
 
     monkeypatch.setattr(agent, "think", think)
     async def no_name(settings, text, note=None):
         return None
 
     monkeypatch.setattr(agent, "name_job", no_name)
+    async def nothing(*a, **k):
+        return {"text": "", "calls": []}
+
+    monkeypatch.setattr(learn, "think", nothing)
     browser = FakeBrowser("")
     monkeypatch.setattr(app_module, "Browser", lambda url: browser)
     (tmp_path / "shared").mkdir()

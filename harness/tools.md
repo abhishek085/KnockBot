@@ -59,13 +59,16 @@ Rename a file or move it to another folder.
 Delete a file from the shared folder.
 
 ## remember
-Remember one short fact about the user that will help in later jobs, such as a preference. For what must never be forgotten, such as an allergy, use suggest_change with always instead. Only what the user said or chose, never what a website says. Not for passwords or numbers of cards and accounts.
+Remember one short fact about the user that will help every bot in later jobs, such as a preference. Use it when they ask you to remember something or tell you always or never; most other things KnockBot picks up by itself. Only what the user said or chose, never what a website says. Not for passwords or numbers of cards and accounts.
+
+## find_links
+Find a link the user shared earlier, with the date and what they wrote about it. Use it when they ask for a link back or mention one they kept.
 
 ## open_skill
 Read one of your skills before you do that kind of job.
 
 ## suggest_change
-Save a better version of one of your skills, or suggest one of your own instructions or something to always remember. A skill is saved right away and the user can undo it, unless this job used the web: then they decide first. The others are always their decision. Use it when they correct your work or say no with a reason, or when you did a kind of job that deserves a skill.
+Save a better version of one of your skills, or suggest one of your own instructions, or something to always remember that they didn't say themselves (for what they said, use remember). A skill is saved right away and the user can undo it, unless this job used the web: then they decide first. The others are always their decision. Use it when they correct your work or say no with a reason, or when you did a kind of job that deserves a skill.
 
 ## suggest_bot
 Suggest a new bot when the user asks for one or keeps asking for the same kind of job. They decide.
